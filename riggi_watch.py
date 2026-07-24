@@ -2,7 +2,7 @@ import json
 import os
 import re
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.request import urlopen, Request
 from xml.sax.saxutils import escape as xml_escape
 
@@ -70,10 +70,26 @@ def fetch_thread(thread_no):
     text = re.sub(r'<[^>]+>', ' ', html)
     text = re.sub(r'\s+', ' ', text)
 
+    thread_time = None
+    date_match = re.search(r'Date\s*End.*?(\d{4}-\d{2}-\d{2})', html)
+    if not date_match:
+        date_match = re.search(r'(\d{4}-\d{2}-\d{2})', html)
+    if date_match:
+        try:
+            thread_time = datetime.strptime(date_match.group(1), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        except ValueError:
+            pass
+
+    if not thread_time:
+        ts_match = re.search(r'data-date="(\d+)"', html)
+        if ts_match:
+            thread_time = datetime.fromtimestamp(int(ts_match.group(1)), tz=timezone.utc)
+
     return {
         "no": thread_no,
         "subject": subject,
         "text": text,
+        "time": thread_time,
         "url": f"https://boards.4chan.org/v/thread/{thread_no}/",
     }
 
@@ -94,6 +110,7 @@ def is_football_thread(thread):
 def check():
     state = load_state()
     seen = set(state.get("seen", []))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
 
     print("Searching arch.b4k.dev for 'riggi'...")
     thread_nos = search_riggi()
@@ -107,6 +124,11 @@ def check():
         print(f"  Checking thread {no}...")
         thread = fetch_thread(no)
         if not thread:
+            continue
+
+        if thread["time"] and thread["time"] < cutoff:
+            print(f"    SKIPPED: older than 7 days ({thread['time'].strftime('%Y-%m-%d')})")
+            seen.add(no)
             continue
 
         matches = is_football_thread(thread)
