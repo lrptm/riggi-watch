@@ -18,6 +18,7 @@ FOOTBALL_TERMS = [
 ]
 
 HIGH_CONFIDENCE_TERMS = [
+    "riggi",
     "football", "soccer", "fifa", "efootball",
     "messi", "ronaldo", "mbappe", "world cup", "euros",
     "copa america", "ballon", "clasico",
